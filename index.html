@@ -1869,9 +1869,64 @@
     });
 
     // ── EMI Calculator
-    function calcEMI() {
-      const P = parseFloat(document.getElementById('emiAmount').value) || 0;
-      const r = (parseFloat(document.getElementById('emiRate').value) || 0) / 12 / 100;
-      const n = (parseFloat(document.getElementById('emiTenure').value) || 1) * 12;
-      if (P <= 0 || r <= 0 || n <= 0) return;
-      const emi = P * r * Math.pow(1 + r, n) / (M
+    // ── EMI Calculator (replace the broken function with this)
+function formatINR(value, withDecimals = false) {
+  if (!isFinite(value)) value = 0;
+  const options = { maximumFractionDigits: withDecimals ? 2 : 0, minimumFractionDigits: withDecimals ? 2 : 0 };
+  return '₹' + Number(value).toLocaleString('en-IN', options);
+}
+
+function calcEMI() {
+  const amountEl = document.getElementById('emiAmount');
+  const rateEl = document.getElementById('emiRate');
+  const tenureEl = document.getElementById('emiTenure');
+
+  const emiMonthlyEl = document.getElementById('emiMonthly');
+  const emiInterestEl = document.getElementById('emiInterest');
+  const emiTotalEl = document.getElementById('emiTotal');
+
+  const P = Math.max(0, parseFloat(amountEl?.value) || 0);
+  const annualRate = parseFloat(rateEl?.value) || 0; // percent per annum
+  const years = Math.max(0, parseFloat(tenureEl?.value) || 0);
+
+  const n = Math.max(0, Math.round(years * 12)); // months
+  const r = annualRate / 12 / 100; // monthly rate
+
+  if (P <= 0 || n <= 0) {
+    emiMonthlyEl.innerText = formatINR(0);
+    emiInterestEl.innerText = formatINR(0);
+    emiTotalEl.innerText = formatINR(0);
+    return;
+  }
+
+  let monthlyEMI;
+  if (r === 0) {
+    // zero-interest loan: simple division
+    monthlyEMI = P / n;
+  } else {
+    // EMI formula: E = P * r * (1+r)^n / ((1+r)^n - 1)
+    const pow = Math.pow(1 + r, n);
+    monthlyEMI = (P * r * pow) / (pow - 1);
+  }
+
+  const totalPayable = monthlyEMI * n;
+  const totalInterest = totalPayable - P;
+
+  // Update UI (rounded to nearest rupee)
+  emiMonthlyEl.innerText = formatINR(Math.round(monthlyEMI));
+  emiInterestEl.innerText = formatINR(Math.round(totalInterest));
+  emiTotalEl.innerText = formatINR(Math.round(totalPayable));
+}
+
+// Wire inputs and run once on load
+window.addEventListener('DOMContentLoaded', () => {
+  ['emiAmount', 'emiRate', 'emiTenure', 'emiType'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', calcEMI);
+    el.addEventListener('change', calcEMI);
+  });
+
+  // initial calculation
+  calcEMI();
+});
